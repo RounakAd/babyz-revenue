@@ -4,7 +4,7 @@
 window.BABYZ_DATA = {
   "meta": {
     "version": 1,
-    "updatedAt": "2026-10-26T18:09:25.052Z",
+    "updatedAt": "2026-11-29T07:06:34.515Z",
     "settings": {
       "costPerPizza": 80,
       "applyCostToSwiggy": false
@@ -528,6 +528,51 @@ window.BABYZ_DATA = {
       "offer": false,
       "offerAmount": 0,
       "note": "Rates differ due to Vaishnavi Mela"
+    },
+    {
+      "item": "Chicken Sausage Pizza",
+      "sourceItem": "Chicken Sausage Pizza",
+      "category": "nonveg",
+      "qty": 2,
+      "id": "off_mx1gv2t78bvk",
+      "date": "2026-11-01",
+      "customer": "Fionna",
+      "rate": 180,
+      "lines": [
+        {
+          "item": "Chicken Sausage Pizza",
+          "qty": 1,
+          "price": 180
+        },
+        {
+          "item": "Mexican Sausage Supreme",
+          "qty": 1,
+          "price": 190
+        }
+      ],
+      "offer": true,
+      "offerAmount": 50,
+      "note": ""
+    },
+    {
+      "item": "Mexican Sausage Supreme",
+      "sourceItem": "Mexican Sausage Supreme",
+      "category": "nonveg",
+      "qty": 1,
+      "id": "off_mx1hx66jsxh0",
+      "date": "2026-11-08",
+      "customer": "Mithai",
+      "rate": 190,
+      "lines": [
+        {
+          "item": "Mexican Sausage Supreme",
+          "qty": 1,
+          "price": 190
+        }
+      ],
+      "offer": false,
+      "offerAmount": 0,
+      "note": ""
     }
   ],
   "swiggyOrders": [
@@ -695,6 +740,97 @@ window.BABYZ_DATA = {
         }
       ],
       "note": ""
+    },
+    {
+      "item": "Og Margherita Pizza",
+      "sourceItem": "Og Margherita Pizza",
+      "category": "veg",
+      "qty": 2,
+      "id": "swg_mx1hsc6xw61b",
+      "date": "2026-11-01",
+      "orderNo": "4363",
+      "customer": "Random",
+      "sellingPrice": 199,
+      "lines": [
+        {
+          "item": "Og Margherita Pizza",
+          "qty": 1,
+          "price": 199
+        },
+        {
+          "item": "Chicken Sausage Pizza",
+          "qty": 1,
+          "price": 239
+        }
+      ],
+      "note": ""
+    },
+    {
+      "item": "Sausage And Corn Pizza",
+      "sourceItem": "Sausage And Corn Pizza",
+      "category": "nonveg",
+      "qty": 2,
+      "id": "swg_mx1htlk83nfz",
+      "date": "2026-11-19",
+      "orderNo": "2564",
+      "customer": "Random",
+      "sellingPrice": 269,
+      "lines": [
+        {
+          "item": "Sausage And Corn Pizza",
+          "qty": 1,
+          "price": 269
+        },
+        {
+          "item": "Mexican Sausage Supreme",
+          "qty": 1,
+          "price": 299
+        }
+      ],
+      "note": ""
+    },
+    {
+      "item": "Og Margherita Pizza",
+      "sourceItem": "Og Margherita Pizza",
+      "category": "veg",
+      "qty": 1,
+      "id": "swg_mx1hu1rmfynx",
+      "date": "2026-11-19",
+      "orderNo": "9978",
+      "customer": "Random",
+      "sellingPrice": 239,
+      "lines": [
+        {
+          "item": "Og Margherita Pizza",
+          "qty": 1,
+          "price": 239
+        }
+      ],
+      "note": ""
+    },
+    {
+      "item": "Fiery Veg Pizza",
+      "sourceItem": "Fiery Veg Pizza",
+      "category": "veg",
+      "qty": 2,
+      "id": "swg_mx1husv0wx7q",
+      "date": "2026-11-20",
+      "orderNo": "4198",
+      "customer": "Random",
+      "sellingPrice": 259,
+      "lines": [
+        {
+          "item": "Fiery Veg Pizza",
+          "qty": 1,
+          "price": 259
+        },
+        {
+          "item": "Corn Cheese Delight Pizza",
+          "qty": 1,
+          "price": 249
+        }
+      ],
+      "note": ""
     }
   ],
   "swiggyPayouts": [
@@ -728,6 +864,30 @@ window.BABYZ_DATA = {
       "weekEnd": "2026-10-10",
       "payout": 90.3,
       "receivedOn": "2026-10-14",
+      "note": ""
+    },
+    {
+      "id": "pay_mx1hpyq1a15o",
+      "weekStart": "2026-10-25",
+      "weekEnd": "2026-10-31",
+      "payout": 290.57,
+      "receivedOn": "2026-11-04",
+      "note": ""
+    },
+    {
+      "id": "pay_mx1hqdqf5oso",
+      "weekStart": "2026-11-01",
+      "weekEnd": "2026-11-07",
+      "payout": 155.88,
+      "receivedOn": "2026-11-11",
+      "note": ""
+    },
+    {
+      "id": "pay_mx1hqrki5fbj",
+      "weekStart": "2026-11-15",
+      "weekEnd": "2026-11-21",
+      "payout": 443.87,
+      "receivedOn": "2026-11-25",
       "note": ""
     }
   ],
@@ -1466,6 +1626,149 @@ window.BABYZ_DATA = {
       "qty": 1,
       "rate": 125,
       "amount": 125,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1gy3htx3ik",
+      "date": "2026-10-09",
+      "dateLabel": "",
+      "item": "Corn",
+      "qty": 1,
+      "rate": 86,
+      "amount": 86,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1gyu1k7gn0",
+      "date": "2026-10-09",
+      "dateLabel": "",
+      "item": "Bread",
+      "qty": 1,
+      "rate": 40,
+      "amount": 40,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1gzjahrak5",
+      "date": "2026-11-19",
+      "dateLabel": "",
+      "item": "Bread",
+      "qty": 2,
+      "rate": 39,
+      "amount": 78,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1h3dw5dwj6",
+      "date": "2026-10-11",
+      "dateLabel": "",
+      "item": "Bread",
+      "qty": 4,
+      "rate": 38,
+      "amount": 152,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1h64g9brq8",
+      "date": "2026-11-19",
+      "dateLabel": "",
+      "item": "Bread",
+      "qty": 1,
+      "rate": 40,
+      "amount": 40,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1h6gv4dlr0",
+      "date": "2026-11-19",
+      "dateLabel": "",
+      "item": "Cheese 200gm",
+      "qty": 1,
+      "rate": 97,
+      "amount": 97,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1h8a056udh",
+      "date": "2026-10-31",
+      "dateLabel": "",
+      "item": "Bread",
+      "qty": 2,
+      "rate": 39,
+      "amount": 78,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1h9y6g22rf",
+      "date": "2026-11-21",
+      "dateLabel": "",
+      "item": "Bread",
+      "qty": 2,
+      "rate": 39,
+      "amount": 78,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1hajm994rt",
+      "date": "2026-11-01",
+      "dateLabel": "",
+      "item": "Bread",
+      "qty": 3,
+      "rate": 38,
+      "amount": 114,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1hcxzdgcw2",
+      "date": "2026-11-21",
+      "dateLabel": "",
+      "item": "Cheese",
+      "qty": 1,
+      "rate": 400,
+      "amount": 400,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1hd7g7wyyy",
+      "date": "2026-11-21",
+      "dateLabel": "",
+      "item": "Capsicum 1kg",
+      "qty": 1,
+      "rate": 70,
+      "amount": 70,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1hlnaggkct",
+      "date": "2026-11-04",
+      "dateLabel": "",
+      "item": "Flex Printing 6pcs",
+      "qty": 1,
+      "rate": 250,
+      "amount": 250,
+      "category": "purchase",
+      "note": ""
+    },
+    {
+      "id": "inv_mx1hm3ah7270",
+      "date": "2026-11-04",
+      "dateLabel": "",
+      "item": "Rickshaw Deal",
+      "qty": 6,
+      "rate": 50,
+      "amount": 300,
       "category": "purchase",
       "note": ""
     }
