@@ -135,9 +135,26 @@ right beside the value:
 
 | Pencil sits beside | Where | What it edits |
 |---|---|---|
+| **Date** | Swiggy + Offline orders | the order date, in a date picker |
 | **Order no.** | Swiggy orders | that order's `#XXXX` reference |
 | **Customer** | Swiggy + Offline orders | the customer's name on that order |
-| **Item** | Swiggy + Offline orders | adds, changes or removes the pizzas on that order |
+| **Item** | Swiggy + Offline orders | a **dropdown of the menu** — change the pizza on a single-pizza order |
+| **Selling price** / **Rate** | Swiggy + Offline orders | the exact amount charged |
+| **Qty** | Swiggy + Offline orders | the units on a single-pizza order |
+| **Offer** | Offline orders | the offer amount on that order |
+| **Item** (on a multi-pizza order) | Swiggy + Offline orders | the full pizza editor — see below |
+
+**The cell becomes the editor.** Clicking a pencil turns that cell into an `<input>` or a
+`<select>` in place — no popup for a one-field fix. **Enter** or clicking away saves,
+**Esc** cancels and leaves the file untouched. The Item dropdown lists the live menu for that
+channel *plus* any legacy item, so an order for a retired pizza can still be corrected without
+silently changing what was sold. Picking a different pizza re-prices the line from the menu;
+you can then edit the price if Swiggy charged something else.
+
+**A row with more than one pizza only gets the Date pencil inline.** Price, Qty and Item would
+each have to decide *which* pizza they meant, so on those rows the Item pencil opens the
+multi-pizza popup instead, and no price/qty pencils appear at all. Editing one number on a
+five-pizza order must never quietly rewrite the other four.
 
 | Button | Where | What it does |
 |---|---|---|
@@ -206,28 +223,40 @@ is editable, and the usual merge rules apply.
 ## Editing the menus
 
 The **📋 Menus** tab is not just a reference — it's where the menu is maintained. Each channel
-has its own card with an **➕ Add a menu item** panel and a **Move** / **✕** pair on every row.
+has its own card with an **➕ Add a menu item** panel and an **✏️ Edit** / **Move** / **✕** trio on
+every row. A **Legacy** row also carries **↥ Restore**.
 
 | Action | What happens |
 |---|---|
 | **Add** | pick name, price and group → confirm popup → saved to all 3 files |
+| **✏️ Edit** | change the item's **name** and **price** → confirm popup → saved to all 3 files |
 | **Move** | confirm popup with a *Move to* picker → the item lands in Veg / Non-Veg / Combo / **Legacy** |
+| **↥ Restore** | only on Legacy rows → puts the item back in the group it came from |
 | **Delete** | confirm popup → removed from the menu and saved to all 3 files |
+
+**Editing the price does not rewrite history.** Orders keep the price they were actually
+charged, so a price rise applies to new orders only. **Renaming does follow the orders** — the
+popup says how many recorded orders use the item, and on confirm every one of them (including
+each pizza line on a multi-pizza order) is renamed with it. That keeps the item chart, the item
+filter and the invoices from splitting one pizza into two. Rename is what you want for a typo or
+a proper name; for a genuinely different pizza, add a new item and move the old one to Legacy.
 
 * **Every action asks first.** Nothing is written until you press the confirm button in the popup.
 * **Duplicate names are rejected** — the same item can't sit in two groups on one channel.
 * **Legacy is a real destination, not a graveyard.** Moving an item there keeps it selectable in
   the item dropdowns (so you can still record an order for it) while taking it off the live menu.
-  Legacy items remember the group they came from, so their orders keep the right category.
+  Legacy items remember the group they came from, so their orders keep the right category — and
+  that is exactly where **↥ Restore** puts them back.
 * **Adding straight to Legacy** asks for a *Kept as* category for exactly that reason.
 * **Deleting an item that has orders warns you first**, and tells you how many orders use it.
   Those orders keep their name and category, so no history is lost — but the item drops out of
   the dropdowns. *Move to Legacy* is the non-destructive alternative.
 
-**Everything refreshes automatically.** After any add, move or delete the page re-renders in one
-pass — the menu lists, both item dropdowns (filters *and* the pizza lines in the add-order forms),
-the order-table category badges, and the item / category charts. A **half-typed order survives**
-that refresh, so adding a menu item mid-way through recording an order doesn't lose your work.
+**Everything refreshes automatically.** After any add, edit, move, restore or delete the page
+re-renders in one pass — the menu lists, both item dropdowns (filters *and* the pizza lines in
+the add-order forms), the inline Item dropdowns on the order tables, the category badges, and the
+item / category charts. A **half-typed order survives** that refresh, so adding a menu item
+mid-way through recording an order doesn't lose your work.
 The menu is treated as the source of truth for an
 item's category, so moving an item between groups re-colours its badges and re-slices the
 Veg / Non-Veg / Combo doughnut. An item that was **deleted** falls back to the category stored on

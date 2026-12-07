@@ -1220,14 +1220,18 @@
     }).join('') + '</div>';
   }
 
-  /* there is only one price column, so be honest when the pizzas differ */
-  function priceCell(row) {
-    if (row.priceVaries) {
-      return '<span class="sub" title="the pizzas on this order were priced differently \u2014 open the invoice for the breakdown">varies</span>';
+  /* there is only one price column, so be honest when the pizzas differ. A
+     single-pizza order gets an inline editor here; a multi-pizza one is edited
+     through the item popup, where each line has its own price. */
+  function priceCell(collection, row) {
+    if (row.lines.length > 1) {
+      return row.priceVaries
+        ? '<span class="sub" title="the pizzas on this order were priced differently \u2014 open the item editor for the breakdown">varies</span>'
+        : nf(row.lines[0].price);
     }
-    return nf((row.lines && row.lines[0] ? row.lines[0].price : 0));
+    return cellEdit('<span class="mono">' + nf(row.lines[0].price) + '</span>',
+      inlinePencil('price', collection, row.id, 'Change the price of this pizza'));
   }
-
   /* ------------------------------------------------------- the lines editor */
   /* ONE reusable repeater drives the two add panels AND the ✏️ Items editor.
      render / wire / read all take the same .lines-editor root, so the panel and
@@ -1678,6 +1682,175 @@
     return '<div class="cell-edit">' + valueHtml + pencilHtml + '</div>';
   }
 
+  /* ------------------------------------------------------- inline cell edit */
+  /* Click a pencil and the cell ITSELF becomes the editor: a date picker for the
+     date, a menu dropdown for the item, a number box for a price, a quantity or
+     an offer. Enter or blur saves, Esc cancels. A one-pizza order is edited
+     entirely in place; a multi-pizza order keeps its popup, because one select
+     cannot express several lines. Every entry point re-checks guardWrite(). */
+  function inlinePencil(field, collection, id, title) {
+    return pencil('data-inline="' + field + '" data-collection="' + esc(collection) +
+      '" data-id="' + esc(id) + '"', title);
+  }
+
+  function dateCell(collection, row) {
+    return cellEdit('<span class="mono">' + dNice(row.date) + '</span>',
+      inlinePencil('date', collection, row.id, 'Change the date of this order'));
+  }
+
+  function qtyCell(collection, row) {
+    /* several pizzas -> the total is derived from the lines, so it is edited in
+       the item popup rather than here */
+    if (row.lines.length > 1) return '<span class="mono">' + nf(row.qty) + '</span>';
+    return cellEdit('<span class="mono">' + nf(row.qty) + '</span>',
+      inlinePencil('qty', collection, row.id, 'Change the quantity on this order'));
+  }
+
+  function offerCell(collection, row) {
+    var shown = row.offer ? '<span class="neg">\u2212' + nf(row.offer) + '</span>' : '<span class="sub">\u2014</span>';
+    if (row.lines.length > 1) return shown;
+    return cellEdit(shown, inlinePencil('offer', collection, row.id, 'Change the offer amount on this order'));
+  }
+
+  function beginInlineEdit(btn) {
+    if (!guardWrite()) return;
+    var field = btn.dataset.inline;
+    var collection = btn.dataset.collection;
+    var id = btn.dataset.id;
+    var row = rawOrderRow(collection, id);
+    if (!row) { toast('That order is not in the loaded data any more.', 'err'); return; }
+
+    var channel = collection === 'swiggyOrders' ? 'swiggy' : 'offline';
+    var lines = rowLines(row, channel);
+    var host = btn.closest('.cell-edit');
+    if (!host) return;
+
+    var html = '';
+    if (field === 'date') {
+      html = '<input type="date" class="inline-input" id="inlineEditor" value="' + esc(row.date || '') + '">';
+    } else if (field === 'item') {
+      html = '<select class="inline-input" id="inlineEditor">' + itemSelectHtml(channel, lines[0].item) + '</select>';
+    } else if (field === 'price') {
+      html = '<input type="number" class="inline-input" id="inlineEditor" min="0" step="1" value="' +
+        (lines[0].price || 0) + '">';
+    } else if (field === 'qty') {
+      html = '<input type="number" class="inline-input" id="inlineEditor" min="1" step="1" value="' +
+        (lines[0].qty || 1) + '">';
+    } else if (field === 'offer') {
+      html = '<input type="number" class="inline-input" id="inlineEditor" min="0" step="1" value="' +
+        (+row.offerAmount || 0) + '">';
+    } else {
+      return;
+    }
+
+    host.innerHTML = html;
+    var el = $('inlineEditor');
+    if (!el) { renderAll(); return; }
+    el.focus();
+    if (el.select) el.select();
+
+    var done = false;
+    function finish(save) {
+      if (done) return;
+      done = true;
+      var value = el.value;
+      if (!save) { renderAll(); return; }   /* Esc -> put the row back as it was */
+      /* clear the editor first: applyInlineEdit skips its repaint when another
+         cell has since been opened, and this is how it can tell */
+      host.innerHTML = '';
+      applyInlineEdit(field, collection, id, value);
+    }
+
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    el.addEventListener('blur', function () { finish(true); });
+    /* a dropdown saves as soon as a choice is made */
+    if (field === 'item') el.addEventListener('change', function () { finish(true); });
+  }
+
+  /* one field of one order -> both state copies -> all 3 files */
+  function applyInlineEdit(field, collection, id, raw) {
+    /* the cell was already cleared, so repaint even when the write is refused */
+    if (!guardWrite()) { renderAll(); return; }
+    var row = rawOrderRow(collection, id);
+    if (!row) { renderAll(); return; }
+
+    var channel = collection === 'swiggyOrders' ? 'swiggy' : 'offline';
+    var lines = rowLines(row, channel);
+
+    /* A multi-pizza order only ever shows the Date pencil inline (and the
+       per-order offer), because price/qty/item would each have to pick WHICH
+       pizza. Nothing renders those pencils today; this guard means a future
+       layout change cannot silently collapse five pizzas into one. */
+    if (lines.length > 1 && field !== 'date' && field !== 'offer') {
+      toast('This order has several pizzas \u2014 use the \u270F\uFE0F Items button to change one.', 'err');
+      renderAll();
+      return;
+    }
+
+    var patch = null, newLines = null;
+
+    if (field === 'date') {
+      var d = String(raw || '').trim();
+      if (!d) { toast('Pick a date \u2014 or press Esc to leave the row alone.', 'err'); renderAll(); return; }
+      if (d === (row.date || '')) { renderAll(); return; }
+      patch = { date: d };
+    } else if (field === 'item') {
+      var item = String(raw || '');
+      if (!item) { renderAll(); return; }
+      if (item === lines[0].item) { renderAll(); return; }
+      var m = menuIndex(channel)[item] || {};
+      var price = (m.price === undefined || m.price === null) ? lines[0].price : (+m.price || 0);
+      newLines = [{ item: item, qty: lines[0].qty, price: price }];
+    } else if (field === 'price') {
+      var p = parseFloat(raw);
+      if (isNaN(p) || p < 0) { toast('Enter a price of 0 or more.', 'err'); renderAll(); return; }
+      if (p === lines[0].price) { renderAll(); return; }
+      newLines = [{ item: lines[0].item, qty: lines[0].qty, price: p }];
+    } else if (field === 'qty') {
+      var q = parseInt(raw, 10);
+      if (!(q > 0)) { toast('Quantity must be at least 1.', 'err'); renderAll(); return; }
+      if (q === lines[0].qty) { renderAll(); return; }
+      newLines = [{ item: lines[0].item, qty: q, price: lines[0].price }];
+    } else if (field === 'offer') {
+      var o = parseFloat(raw) || 0;
+      if (o < 0) o = 0;
+      if (o === (+row.offerAmount || 0)) { renderAll(); return; }
+      patch = { offer: o > 0, offerAmount: o };
+    } else {
+      renderAll(); return;
+    }
+
+    var touched = 0;
+    ['base', 'data'].forEach(function (which) {
+      var list = (state[which] && state[which][collection]) || [];
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].id) !== String(id)) continue;
+        if (which === 'base') touched++;
+        /* a fresh object per copy \u2014 never share a reference between them */
+        var next = Object.assign({}, list[i]);
+        if (newLines) {
+          next.lines = newLines.map(function (l) { return { item: l.item, qty: l.qty, price: l.price }; });
+          Object.assign(next, linesSummary(newLines, channel));
+          if (channel === 'swiggy') next.sellingPrice = newLines[0].price;
+          else next.rate = newLines[0].price;
+        }
+        if (patch) Object.assign(next, patch);
+        list[i] = next;
+      }
+    });
+    if (!touched) { renderAll(); return; }
+
+    /* The cell we replaced is already gone, so a repaint is needed either way \u2014
+       UNLESS the user has since clicked another pencil, in which case repainting
+       would wipe the editor they are typing in. Their next save or Esc repaints. */
+    writeAll('Order updated in all 3 files.').then(function () {
+      if (!document.getElementById('inlineEditor')) renderAll();
+    });
+  }
+
   function customerCell(collection, row) {
     return cellEdit(esc(row.customer || '\u2014'),
       pencil('data-edit-customer="' + esc(collection) + '" data-id="' + esc(row.id) + '"',
@@ -1692,10 +1865,17 @@
   }
 
   /* the pizzas on an order \u2014 both channels have them, so both get the pencil */
+  /* the pizzas on an order. One pizza -> a menu dropdown opens right here in the
+     cell; several -> the popup, because a single select cannot express a
+     multi-line order. Both channels have pizzas, so both get the control. */
   function itemCell(collection, row) {
+    if (row.lines.length > 1) {
+      return cellEdit(itemsCell(row.lines),
+        pencil('data-edit-lines="' + esc(collection) + '" data-id="' + esc(row.id) + '"',
+          'Change the pizzas on this order: add more, change a quantity or price, or remove one'));
+    }
     return cellEdit(itemsCell(row.lines),
-      pencil('data-edit-lines="' + esc(collection) + '" data-id="' + esc(row.id) + '"',
-        'Change the pizzas on this order: add more, change a quantity or price, or remove one'));
+      inlinePencil('item', collection, row.id, 'Change this order\u2019s pizza \u2014 pick one from the menu'));
   }
 
   /* what is left of a row's controls once the pencils moved into the cells: the
@@ -1733,13 +1913,13 @@
       body.innerHTML = rows.map(function (r, i) {
         return '<tr>' +
           '<td class="num mono">' + (i + 1) + '</td>' +
-          '<td class="mono">' + dNice(r.date) + '</td>' +
+          '<td class="mono">' + dateCell('swiggyOrders', r) + '</td>' +
           '<td>' + orderNoCell(r.id, r.orderNo) + '</td>' +
           '<td>' + customerCell('swiggyOrders', r) + '</td>' +
           '<td>' + itemCell('swiggyOrders', r) + '</td>' +
           '<td>' + catBadge(r.category) + '</td>' +
-          '<td class="num mono">' + priceCell(r) + '</td>' +
-          '<td class="num mono">' + nf(r.qty) + '</td>' +
+          '<td class="num mono">' + priceCell('swiggyOrders', r) + '</td>' +
+          '<td class="num mono">' + qtyCell('swiggyOrders', r) + '</td>' +
           '<td class="num mono"><b>' + inr(r.gross) + '</b></td>' +
           '<td>' + (r.week
             ? '<span class="badge ' + (r.weekSource === 'payout' ? 'warn' : 'muted') + '" title="' +
@@ -1804,14 +1984,14 @@
       body.innerHTML = rows.map(function (r, i) {
         return '<tr>' +
           '<td class="num mono">' + (i + 1) + '</td>' +
-          '<td class="mono">' + dNice(r.date) + '</td>' +
+          '<td class="mono">' + dateCell('offlineOrders', r) + '</td>' +
           '<td>' + customerCell('offlineOrders', r) + '</td>' +
           '<td>' + itemCell('offlineOrders', r) + '</td>' +
           '<td>' + catBadge(r.category) + '</td>' +
-          '<td class="num mono">' + priceCell(r) + '</td>' +
-          '<td class="num mono">' + nf(r.qty) + '</td>' +
+          '<td class="num mono">' + priceCell('offlineOrders', r) + '</td>' +
+          '<td class="num mono">' + qtyCell('offlineOrders', r) + '</td>' +
           '<td class="num mono">' + nf(r.amount) + '</td>' +
-          '<td class="num mono">' + (r.offer ? '<span class="neg">\u2212' + nf(r.offer) + '</span>' : '\u2014') + '</td>' +
+          '<td class="num mono">' + offerCell('offlineOrders', r) + '</td>' +
           '<td class="num mono"><b>' + inr(r.final) + '</b></td>' +
           '<td class="num mono">' + nf(r.cost) + '</td>' +
           '<td class="num mono ' + (r.profit >= 0 ? 'pos' : 'neg') + '">' + nf(r.profit) + '</td>' +
@@ -1888,6 +2068,12 @@
               ' use this item">' + used + '\u00D7</span>' : '') +
             '<span class="pr">' + inr(it.price) + '</span>' +
             '<span class="acts readonly-hide">' +
+              '<button class="btn menu-btn" data-menu-edit="' + esc(channel) + '" data-menu-name="' + esc(it.name) +
+                '" title="Edit this item\'s name and price">\u270F\uFE0F Edit</button>' +
+              (group === 'legacy'
+                ? '<button class="btn menu-btn" data-menu-restore="' + esc(channel) + '" data-menu-name="' + esc(it.name) +
+                    '" title="Put this item back on the menu under ' + esc(CAT_LABEL[it.category] || 'Veg') + '">\u21A5 Restore</button>'
+                : '') +
               '<button class="btn menu-btn" data-menu-move="' + esc(channel) + '" data-menu-name="' + esc(it.name) +
                 '" title="Move this item to another group, including Legacy">Move</button>' +
               '<button class="btn btn-danger menu-btn" data-menu-del="' + esc(channel) + '" data-menu-name="' + esc(it.name) +
@@ -1974,9 +2160,15 @@
   }
 
   /* how many recorded orders reference this item on this channel */
+  /* an order uses the item when it is the row's own item OR one of its pizzas,
+     so a multi-pizza order is counted too */
   function ordersUsing(channel, name) {
     var coll = channel === 'offline' ? state.data.offlineOrders : state.data.swiggyOrders;
-    return coll.filter(function (o) { return o.item === name; }).length;
+    return coll.filter(function (o) {
+      if (o.item === name) return true;
+      for (var i = 0; i < (o.lines || []).length; i++) if (o.lines[i].item === name) return true;
+      return false;
+    }).length;
   }
 
   function clearMenuForm(channel) {
@@ -2094,6 +2286,177 @@
 
     writeAll('Moved "' + name + '" to ' + CHANNEL_LABEL[channel] + ' \u00B7 ' + MENU_GROUP_LABEL[to] + '.')
       .then(function (res) { if (res && res.ok) renderAll(); });
+  }
+
+  /* edit -> name and price together. A RENAME follows the item into the orders
+     that used it; otherwise the same pizza would appear twice in the item chart
+     and in the item filter, once under the old name and once under the new. */
+  function menuEditHint(typed, used) {
+    var clean = String(typed || '').trim();
+    if (!clean) return 'Give the item a name.';
+    if (!used) return 'No recorded order uses this item yet.';
+    return 'Renaming also updates the <b>' + used + '</b> recorded order' + (used === 1 ? '' : 's') +
+      ' that use' + (used === 1 ? 's' : '') + ' it, so the charts and the item filter stay in one piece.';
+  }
+
+  function requestMenuEdit(channel, name) {
+    if (!guardWrite()) return;
+    var group = findMenuGroup(channel, name);
+    var item = menuItem(channel, name);
+    if (!group || !item) return;
+
+    var used = ordersUsing(channel, name);
+
+    openModal({
+      tone: 'edit',
+      icon: '\u270F\uFE0F',
+      title: 'Edit this menu item',
+      message: 'Saving writes the new name and price to the <b>main local file</b>, the <b>2nd local copy</b> and the ' +
+        '<b>repo copy</b>.',
+      detail: '<b>' + esc(CHANNEL_LABEL[channel]) + ' \u00B7 ' + esc(MENU_GROUP_LABEL[group]) + '</b>' +
+        '<div class="modal-form">' +
+          '<label for="menuEditName">Item name</label>' +
+          '<input type="text" id="menuEditName" autocomplete="off" spellcheck="false" maxlength="80" value="' + esc(item.name) + '">' +
+          '<div class="modal-form-row"><div><label for="menuEditPrice">Price (\u20B9)</label>' +
+            '<input type="number" id="menuEditPrice" min="0" step="1" value="' + (+item.price || 0) + '"></div></div>' +
+          '<div class="modal-hint" id="menuEditHint">' + menuEditHint(item.name, used) + '</div>' +
+        '</div>',
+      confirmText: 'Save item',
+      confirmClass: 'btn-primary',
+      onConfirm: function () { applyMenuEdit(channel, name, group); }
+    });
+
+    var nameEl = $('menuEditName'), hint = $('menuEditHint'), ok = $('modalOk');
+    if (!nameEl) return;
+    nameEl.focus();
+    nameEl.select();
+    nameEl.addEventListener('input', function () {
+      ok.disabled = !nameEl.value.trim();
+      if (hint) hint.innerHTML = menuEditHint(nameEl.value, used);
+    });
+    nameEl.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (!ok.disabled) ok.click();
+    });
+  }
+
+  /* -> both copies of the menu, both copies of the orders, then all 3 files */
+  function renameItemOnOrders(channel, oldName, newName) {
+    var coll = channel === 'offline' ? 'offlineOrders' : 'swiggyOrders';
+    var touched = 0;
+    ['base', 'data'].forEach(function (which) {
+      var list = (state[which] && state[which][coll]) || [];
+      for (var i = 0; i < list.length; i++) {
+        var o = list[i];
+        var hit = o.item === oldName;
+        if (!hit) {
+          for (var k = 0; k < (o.lines || []).length; k++) if (o.lines[k].item === oldName) { hit = true; break; }
+        }
+        if (!hit) continue;
+        if (which === 'base') touched++;
+        /* a fresh object per copy \u2014 never share a reference between them */
+        var next = Object.assign({}, o);
+        if (next.item === oldName) next.item = newName;
+        if (next.lines && next.lines.length) {
+          next.lines = next.lines.map(function (l) {
+            return l.item === oldName ? Object.assign({}, l, { item: newName }) : l;
+          });
+        }
+        list[i] = next;
+      }
+    });
+    return touched;
+  }
+
+  function applyMenuEdit(channel, oldName, group) {
+    if (!guardWrite()) return;
+    var nameEl = $('menuEditName'), priceEl = $('menuEditPrice');
+    if (!nameEl || !priceEl) return;
+
+    var newName = String(nameEl.value || '').replace(/\s+/g, ' ').trim();
+    var price = parseFloat(priceEl.value);
+    if (!newName) { toast('Give the item a name.', 'err'); return; }
+    if (isNaN(price) || price < 0) { toast('Enter a price of 0 or more.', 'err'); return; }
+
+    var renamed = newName !== oldName;
+
+    if (renamed) {
+      /* the same name twice on one channel would make the dropdowns and the
+         charts ambiguous, so refuse it outright */
+      for (var i = 0; i < MENU_GROUPS.length; i++) {
+        var list = (state.data.menus[channel] || {})[MENU_GROUPS[i]] || [];
+        for (var k = 0; k < list.length; k++) {
+          if (list[k].name === newName) {
+            toast('"' + newName + '" is already on the ' + CHANNEL_LABEL[channel] + ' menu.', 'err');
+            return;
+          }
+        }
+      }
+    }
+
+    var found = false;
+    menuApply(function (menus) {
+      var list = (menus[channel] || {})[group] || [];
+      for (var k = 0; k < list.length; k++) {
+        if (list[k].name !== oldName) continue;
+        list[k].name = newName;
+        list[k].price = price;
+        found = true;
+        break;
+      }
+    });
+    if (!found) { toast('That item is no longer in the menu.', 'err'); return; }
+
+    var moved = renamed ? renameItemOnOrders(channel, oldName, newName) : 0;
+
+    var msg = renamed
+      ? 'Renamed "' + oldName + '" \u2192 "' + newName + '"' +
+        (moved ? ' and updated ' + moved + ' order' + (moved === 1 ? '' : 's') : '') + '.'
+      : 'Updated the price of "' + newName + '".';
+
+    writeAll(msg).then(function (res) {
+      if (!res || !res.ok) return;
+      renderAll();
+      openModal({
+        tone: 'ok',
+        icon: '\u2705',
+        title: renamed ? 'Menu item renamed' : 'Menu price updated',
+        message: 'Written to the <b>main local file</b>, the <b>2nd local copy</b> and the <b>repo copy</b>. ' +
+          'Commit &amp; push the repo copy to publish it to the live site.',
+        detail: esc(CHANNEL_LABEL[channel]) + ' \u00B7 ' + esc(MENU_GROUP_LABEL[group]) + '<br>' +
+          (renamed ? esc(oldName) + ' \u2192 <b>' + esc(newName) + '</b>' : esc(newName)) +
+          ' \u00B7 ' + inr(price) +
+          (renamed && moved
+            ? '<br>' + nf(moved) + ' recorded order' + (moved === 1 ? '' : 's') + ' updated to the new name'
+            : ''),
+        confirmText: 'Done',
+        confirmClass: 'btn-confirm'
+      });
+    });
+  }
+
+  /* legacy is a two-way street \u2014 put an item back on the menu it came from */
+  function requestMenuRestore(channel, name) {
+    if (!guardWrite()) return;
+    var item = menuItem(channel, name);
+    if (!item) return;
+    var back = item.category || 'veg';
+    var used = ordersUsing(channel, name);
+
+    openModal({
+      tone: 'edit',
+      icon: '\u21A5',
+      title: 'Put this item back on the menu?',
+      message: 'It leaves <b>Legacy</b> and is listed under <b>' + esc(MENU_GROUP_LABEL[back]) + '</b> again. ' +
+        'Its category does not change, so no order badge or chart shifts.',
+      detail: '<b>' + esc(name) + '</b> \u00B7 ' + inr(item.price) + '<br>Legacy \u2192 <b>' +
+        esc(MENU_GROUP_LABEL[back]) + '</b>' +
+        (used ? '<br>' + nf(used) + ' recorded order' + (used === 1 ? '' : 's') + ' already use it' : ''),
+      confirmText: 'Yes, restore it',
+      confirmClass: 'btn-primary',
+      onConfirm: function () { doMenuMove(channel, name, back); }
+    });
   }
 
   /* delete -> confirm popup, warning when historical orders still use the item */
@@ -3433,8 +3796,14 @@
       if (eo) { requestOrderNoEdit(eo.dataset.editOrderNo); return; }
       var el = e.target.closest('[data-edit-lines]');
       if (el) { requestItemsEdit(el.dataset.editLines, el.dataset.id); return; }
+      var inl = e.target.closest('[data-inline]');
+      if (inl) { beginInlineEdit(inl); return; }
       var mv = e.target.closest('[data-menu-move]');
       if (mv) { requestMenuMove(mv.dataset.menuMove, mv.dataset.menuName); return; }
+      var me = e.target.closest('[data-menu-edit]');
+      if (me) { requestMenuEdit(me.dataset.menuEdit, me.dataset.menuName); return; }
+      var mr = e.target.closest('[data-menu-restore]');
+      if (mr) { requestMenuRestore(mr.dataset.menuRestore, mr.dataset.menuName); return; }
       var dl = e.target.closest('[data-menu-del]');
       if (dl) { requestMenuDelete(dl.dataset.menuDel, dl.dataset.menuName); }
     });
